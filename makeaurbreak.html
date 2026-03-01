@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Make aur Break</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Lora:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0b1932;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Lora', serif;
+    overflow: hidden;
+  }
+
+  .bg-layer {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 75% 15%, rgba(190,130,60,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse at 15% 85%, rgba(60,90,180,0.1) 0%, transparent 50%),
+      linear-gradient(150deg, #0d1e42 0%, #070f20 100%);
+    z-index: 0;
+  }
+
+  .bg-layer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,220,160,0.03) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  #game-title {
+    position: relative;
+    z-index: 10;
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    font-weight: 900;
+    color: #dbb870;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  #game-title span { color: #c07030; }
+
+  #ui {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 28px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .hud-box {
+    background: rgba(7,15,32,0.65);
+    border: 1.5px solid rgba(219,184,112,0.2);
+    border-radius: 10px;
+    padding: 6px 20px;
+    text-align: center;
+  }
+
+  .hud-label {
+    font-family: 'Lora', serif;
+    font-size: 9.5px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: rgba(219,184,112,0.45);
+    margin-bottom: 1px;
+  }
+
+  .hud-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .ayaz-color   { color: #7ab4df; }
+  .aursia-color { color: #df9a60; }
+
+  #timer-val { color: #dbb870; }
+  #timer-val.danger { color: #d95050; animation: pulse 0.5s infinite alternate; }
+
+  @keyframes pulse { from { opacity:1; } to { opacity:0.3; } }
+
+  #canvas-wrap { position: relative; z-index: 10; }
+
+  canvas {
+    border-radius: 16px;
+    display: block;
+    box-shadow:
+      0 0 0 2px rgba(219,184,112,0.15),
+      0 10px 50px rgba(0,0,0,0.6);
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    background: rgba(7,15,32,0.93);
+    backdrop-filter: blur(5px);
+    z-index: 20;
+    gap: 12px;
+  }
+
+  #overlay h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 48px;
+    font-weight: 900;
+    letter-spacing: 2px;
+  }
+
+  .over-divider {
+    width: 48px;
+    height: 1px;
+    background: rgba(219,184,112,0.25);
+    margin: 4px 0;
+  }
+
+  #overlay p {
+    color: rgba(215,205,190,0.85);
+    font-family: 'Lora', serif;
+    font-size: 13.5px;
+    text-align: center;
+    line-height: 1.9;
+    max-width: 300px;
+  }
+
+  #overlay button {
+    margin-top: 6px;
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 10px 42px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #b86828, #d98830);
+    color: #fff5e5;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 16px rgba(185,104,40,0.4);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+
+  #overlay button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 22px rgba(185,104,40,0.6);
+  }
+
+  .win-color  { color: #68b890; }
+  .lose-color { color: #d95050; }
+  .title-color { color: #dbb870; }
+
+  #controls-hint {
+    position: relative;
+    z-index: 10;
+    margin-top: 8px;
+    color: rgba(219,184,112,0.25);
+    font-family: 'Lora', serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  /* Mobile touch controls */
+  #touch-controls {
+    position: relative;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    width: 100%;
+    max-width: 560px;
+    padding: 0 8px;
+    gap: 10px;
+  }
+
+  .touch-btn {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #dbb870;
+    background: rgba(7,15,32,0.75);
+    border: 1.5px solid rgba(219,184,112,0.28);
+    border-radius: 14px;
+    padding: 16px 0;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    transition: background 0.1s;
+    flex: 1;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .touch-btn:active, .touch-btn.pressed {
+    background: rgba(219,184,112,0.2);
+    border-color: rgba(219,184,112,0.5);
+  }
+
+  #touch-jump {
+    flex: 1.4;
+    font-size: 17px;
+    letter-spacing: 1px;
+  }
+
+  /* Hint text switching */
+  .hint-kb     { display: inline; }
+  .hint-touch  { display: none; }
+
+  @media (pointer: coarse) {
+    #touch-controls { display: flex; }
+    #controls-hint  { display: none; }
+    .hint-kb        { display: none; }
+    .hint-touch     { display: inline; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+
+<div id="game-title">Make <span>aur</span> Break</div>
+
+<div id="ui">
+  <div class="hud-box" id="hud-ayaz" style="display:none;">
+    <div class="hud-label">You are</div>
+    <div class="hud-val ayaz-color">Ayaz</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">Time Left</div>
+    <div class="hud-val" id="timer-val">10</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">Catch</div>
+    <div class="hud-val aursia-color">Aursia</div>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+  <div id="overlay">
+    <h1 id="overlay-title" class="title-color">Make aur Break</h1>
+    <div class="over-divider"></div>
+    <p id="overlay-msg">
+      You are <strong style="color:#7ab4df">Ayaz</strong>.
+      Chase and touch <strong style="color:#df9a60">Aursia</strong>
+      before time runs out!<br><br>
+      <span class="hint-kb">⬅ ➡ <strong>Arrow Keys</strong> — Move &nbsp;·&nbsp; ⬆ <strong>↑ / Space</strong> — Jump</span>
+      <span class="hint-touch">Use the ◀ ▶ buttons to move &amp; <strong>JUMP</strong> to leap!</span><br><br>
+      Touch Aursia to <strong style="color:#68b890">WIN!</strong>
+    </p>
+    <button id="btn-start">Let's Play</button>
+  </div>
+</div>
+
+<div id="controls-hint">↑ / Space — Jump &nbsp;·&nbsp; ← — Left &nbsp;·&nbsp; → — Right</div>
+
+<div id="touch-controls">
+  <button class="touch-btn" id="btn-left">◀</button>
+  <button class="touch-btn" id="touch-jump">JUMP</button>
+  <button class="touch-btn" id="btn-right">▶</button>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayMsg = document.getElementById('overlay-msg');
+const btnStart = document.getElementById('btn-start');
+const timerEl = document.getElementById('timer-val');
+
+const W = 560, H = 400;
+canvas.width = W; canvas.height = H;
+
+const ARENA = { x: 30, y: 30, w: W - 60, h: H - 60 };
+const FLOOR     = ARENA.y + ARENA.h;
+const CEILING   = ARENA.y;
+const LEFT_WALL = ARENA.x;
+const RIGHT_WALL = ARENA.x + ARENA.w;
+
+const GRAVITY = 0.55;
+const BOUNCE  = 0.72;
+const FRICTION = 0.88;
+const PLAYER_SPEED = 5.5;
+const JUMP_FORCE   = -14;
+const AI_SPEED     = 8.2;
+const TOTAL_TIME   = 10;
+
+const platforms = [
+  { x: 140, y: FLOOR - 120, w: 140, h: 13 },
+  { x: 380, y: FLOOR - 170, w: 140, h: 13 },
+  { x: 260, y: FLOOR - 260, w: 120, h: 13 },
+  { x: 60,  y: FLOOR - 220, w: 100, h: 13 },
+  { x: 490, y: FLOOR - 300, w: 100, h: 13 },
+];
+
+let ayazImg   = new Image(); ayazImg.src   = 'https://i.imgur.com/Tk9GWxI.png';
+let aursiaImg = new Image(); aursiaImg.src = 'https://i.imgur.com/2iCZ3OU.png';
+
+let keys = {};
+let gameRunning = false;
+let timeLeft = TOTAL_TIME;
+let timerInterval = null;
+let p2, p1;
+
+// ─── AI ────────────────────────────────────────────────────────────────────
+// Aursia follows waypoints across the whole canvas and evades Ayaz smoothly.
+let aiWaypointX = 300;   // current X target
+let aiWaypointY = 0;     // current Y target (for platform moves)
+let aiJumpCooldown = 0;  // frames before next jump allowed
+let aiNewWaypointTimer = 0; // frames until a new waypoint is chosen
+let aiIsEvading = false;
+let aursiaHidden = false;     // true while Aursia is invisible
+let aursiaHideTimer = null;   // timeout handle for re-appearing
+
+function makePlayer(x, y) {
+  return { x, y, w: 48, h: 56, vx: 0, vy: 0, onGround: false, facingLeft: false };
+}
+
+function initGame() {
+  p2 = makePlayer(LEFT_WALL + 40, FLOOR - 70);
+  p1 = makePlayer(RIGHT_WALL - 90, FLOOR - 70);
+  timeLeft = TOTAL_TIME;
+  aiWaypointX = LEFT_WALL + 80 + Math.random() * (RIGHT_WALL - LEFT_WALL - 160);
+  aiWaypointY = FLOOR;
+  aiJumpCooldown = 0;
+  aiNewWaypointTimer = 0;
+  aiIsEvading = false;
+  aursiaHidden = false;
+  if (aursiaHideTimer) { clearTimeout(aursiaHideTimer); aursiaHideTimer = null; }
+  gameRunning = true;
+  timerEl.textContent = timeLeft;
+  timerEl.classList.remove('danger');
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!gameRunning) return;
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if (timeLeft <= 3) timerEl.classList.add('danger');
+    // Disappear at timeLeft === 7 (3s elapsed) and timeLeft === 3 (7s elapsed)
+    if (timeLeft === 7 || timeLeft === 3) {
+      aursiaHidden = true;
+      aursiaHideTimer = setTimeout(() => { aursiaHidden = false; }, 1000);
+    }
+    if (timeLeft <= 0) endGame(false);
+  }, 1000);
+  overlay.style.display = 'none';
+  document.getElementById('hud-ayaz').style.display = 'block';
+  requestAnimationFrame(loop);
+}
+
+function endGame(win) {
+  gameRunning = false;
+  clearInterval(timerInterval);
+  aursiaHidden = false;
+  if (aursiaHideTimer) { clearTimeout(aursiaHideTimer); aursiaHideTimer = null; }
+  document.getElementById('hud-ayaz').style.display = 'none';
+  if (win) {
+    overlayTitle.textContent = 'You Win!';
+    overlayTitle.className = 'win-color';
+    overlayMsg.innerHTML = 'You caught Aursia! Incredible!<br>Play again?';
+  } else {
+    overlayTitle.textContent = '⏰ Time\'s Up!';
+    overlayTitle.className = 'lose-color';
+    overlayMsg.innerHTML = 'Aursia escaped! So close...<br>Try again?';
+  }
+  btnStart.textContent = 'Play Again';
+  overlay.style.display = 'flex';
+}
+
+function applyPhysics(p) {
+  p.vy += GRAVITY;
+  p.x  += p.vx;
+  p.y  += p.vy;
+
+  if (p.y + p.h >= FLOOR) {
+    p.y = FLOOR - p.h;
+    p.vy *= -BOUNCE;
+    p.vx *= FRICTION;
+    p.onGround = Math.abs(p.vy) < 2;
+    if (p.onGround) p.vy = 0;
+  }
+  if (p.y <= CEILING) { p.y = CEILING; p.vy = Math.abs(p.vy) * BOUNCE; }
+  if (p.x <= LEFT_WALL)           { p.x = LEFT_WALL;          p.vx =  Math.abs(p.vx) * BOUNCE; }
+  if (p.x + p.w >= RIGHT_WALL)    { p.x = RIGHT_WALL - p.w;   p.vx = -Math.abs(p.vx) * BOUNCE; }
+
+  for (let pl of platforms) {
+    if (p.x + p.w > pl.x && p.x < pl.x + pl.w &&
+        p.y + p.h > pl.y && p.y + p.h < pl.y + pl.h + 10 && p.vy >= 0) {
+      p.y = pl.y - p.h;
+      p.vy *= -BOUNCE;
+      p.vx *= FRICTION;
+      p.onGround = Math.abs(p.vy) < 2;
+      if (p.onGround) p.vy = 0;
+    }
+  }
+}
+
+function pickNewWaypoint() {
+  // Choose a destination well spread across the full arena, away from Ayaz
+  const margin = 60;
+  const arenaW = RIGHT_WALL - LEFT_WALL - margin * 2;
+  const arenaH = FLOOR - CEILING - margin * 2;
+
+  // Generate several candidates and pick the one farthest from Ayaz
+  let best = null, bestScore = -1;
+  for (let i = 0; i < 10; i++) {
+    const cx = LEFT_WALL + margin + Math.random() * arenaW;
+    const cy = CEILING + margin + Math.random() * arenaH;
+    // Score: far from Ayaz AND far from current position (forces real movement)
+    const dAyaz = Math.hypot(cx - (p2.x + p2.w/2), cy - (p2.y + p2.h/2));
+    const dSelf = Math.hypot(cx - (p1.x + p1.w/2), cy - (p1.y + p1.h/2));
+    const score = dAyaz + dSelf * 0.5;
+    if (score > bestScore) { bestScore = score; best = { cx, cy }; }
+  }
+  aiWaypointX = best.cx;
+  aiWaypointY = best.cy;
+  // Set timer: roam for 2–4 seconds worth of frames (~120–240 frames at 60fps)
+  aiNewWaypointTimer = 120 + Math.floor(Math.random() * 120);
+}
+
+function updateAI() {
+  aiJumpCooldown--;
+  aiNewWaypointTimer--;
+
+  const p1cx = p1.x + p1.w / 2;
+  const p1cy = p1.y + p1.h / 2;
+  const p2cx = p2.x + p2.w / 2;
+  const p2cy = p2.y + p2.h / 2;
+
+  const dx   = p2cx - p1cx;
+  const dy   = p2cy - p1cy;
+  const dist = Math.hypot(dx, dy);
+
+  const DANGER = 200;
+  aiIsEvading = dist < DANGER;
+
+  // Pick a new waypoint when timer runs out or we've nearly arrived
+  const toWpX = aiWaypointX - p1cx;
+  const toWpY = aiWaypointY - p1cy;
+  const distToWp = Math.hypot(toWpX, toWpY);
+  if (aiNewWaypointTimer <= 0 || distToWp < 30) {
+    pickNewWaypoint();
+  }
+
+  // When evading, override waypoint with a point directly away from Ayaz
+  let targetX, targetY;
+  if (aiIsEvading) {
+    // Project a point far behind Aursia, away from Ayaz
+    const angle = Math.atan2(-dy, -dx); // opposite direction from Ayaz
+    const reach = 280;
+    // Clamp target inside arena so she doesn't run into walls
+    targetX = Math.max(LEFT_WALL + 40, Math.min(RIGHT_WALL - 40, p1cx + Math.cos(angle) * reach));
+    targetY = Math.max(CEILING + 30,   Math.min(FLOOR - 10,      p1cy + Math.sin(angle) * reach));
+  } else {
+    targetX = aiWaypointX;
+    targetY = aiWaypointY;
+  }
+
+  // ── Horizontal movement: lerp velocity toward target direction ──────────
+  const wantDir = targetX - p1cx;
+  // Speed scales up when evading, normal otherwise
+  const speed = aiIsEvading ? AI_SPEED * 1.1 : AI_SPEED * 0.8;
+  const desiredVx = Math.sign(wantDir) * Math.min(Math.abs(wantDir) * 0.15, speed);
+
+  // Smooth acceleration — no jitter
+  p1.vx += (desiredVx - p1.vx) * 0.12;
+
+  // ── Repulsion: if Aursia drifts too close to Ayaz, push her away hard ───
+  // This prevents her from accidentally walking into Ayaz during patrol
+  const REPULSE_DIST = 70;
+  if (dist < REPULSE_DIST && !aiIsEvading) {
+    const repelStrength = (REPULSE_DIST - dist) / REPULSE_DIST;
+    p1.vx -= (dx / dist) * AI_SPEED * repelStrength * 1.2;
+    // Jump away if on ground
+    if (p1.onGround && aiJumpCooldown <= 0) {
+      p1.vy = JUMP_FORCE * 0.8;
+      p1.onGround = false;
+      aiJumpCooldown = 30;
+    }
+    // Force a new waypoint away from Ayaz
+    pickNewWaypoint();
+  }
+
+  // ── Vertical movement: jump to reach higher waypoints ────────────────────
+  const needsToGoUp = targetY < p1cy - 40;
+  if (p1.onGround && aiJumpCooldown <= 0) {
+    if (needsToGoUp || (aiIsEvading && Math.random() < 0.06)) {
+      // Jump strength scales with how high the target is
+      const heightDiff = Math.max(0, p1cy - targetY);
+      const jumpStr = aiIsEvading ? 1.0 + Math.random() * 0.2 : 0.7 + Math.min(heightDiff / 200, 0.4);
+      p1.vy = JUMP_FORCE * jumpStr;
+      p1.onGround = false;
+      aiJumpCooldown = aiIsEvading ? 28 : 45;
+    }
+  }
+
+  p1.facingLeft = p1.vx < -0.5;
+}
+
+function controlP2() {
+  if (keys['ArrowLeft']) {
+    p2.vx -= PLAYER_SPEED * 0.25;
+    p2.vx = Math.max(-PLAYER_SPEED, p2.vx);
+    p2.facingLeft = true;
+  } else if (keys['ArrowRight']) {
+    p2.vx += PLAYER_SPEED * 0.25;
+    p2.vx = Math.min(PLAYER_SPEED, p2.vx);
+    p2.facingLeft = false;
+  } else {
+    p2.vx *= 0.82;
+  }
+  if ((keys['ArrowUp'] || keys[' ']) && p2.onGround) {
+    p2.vy = JUMP_FORCE;
+    p2.onGround = false;
+  }
+}
+
+function checkCollision() {
+  if (aursiaHidden) return false;
+  return !(p2.x + p2.w < p1.x || p2.x > p1.x + p1.w ||
+           p2.y + p2.h < p1.y || p2.y > p1.y + p1.h);
+}
+
+// ─── DRAW ──────────────────────────────────────────────────────────────────
+
+function drawArena() {
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#102040');
+  bg.addColorStop(1, '#070f22');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Soft dot grid
+  ctx.strokeStyle = 'rgba(255,210,140,0.035)';
+  ctx.lineWidth = 1;
+  for (let x = ARENA.x + 38; x < RIGHT_WALL; x += 48) {
+    ctx.beginPath(); ctx.moveTo(x, ARENA.y); ctx.lineTo(x, FLOOR); ctx.stroke();
+  }
+  for (let y = ARENA.y + 38; y < FLOOR; y += 48) {
+    ctx.beginPath(); ctx.moveTo(ARENA.x, y); ctx.lineTo(RIGHT_WALL, y); ctx.stroke();
+  }
+
+  // Outer border glow
+  ctx.strokeStyle = 'rgba(219,184,112,0.1)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
+
+  // Main border
+  ctx.strokeStyle = 'rgba(219,184,112,0.5)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
+
+  // Corner bolts
+  const corners = [
+    [ARENA.x, ARENA.y], [RIGHT_WALL, ARENA.y],
+    [ARENA.x, FLOOR],   [RIGHT_WALL, FLOOR]
+  ];
+  corners.forEach(([cx, cy]) => {
+    ctx.fillStyle = '#a05828';
+    ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,150,0.55)';
+    ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI*2); ctx.fill();
+  });
+}
+
+function drawPlatforms() {
+  platforms.forEach(p => {
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.roundRect(p.x + 3, p.y + 5, p.w, p.h, 5);
+    ctx.fill();
+
+    // Body
+    const pg = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+    pg.addColorStop(0, '#b87030');
+    pg.addColorStop(1, '#7a4018');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.roundRect(p.x, p.y, p.w, p.h, 5);
+    ctx.fill();
+
+    // Top sheen
+    ctx.fillStyle = 'rgba(255,200,130,0.2)';
+    ctx.beginPath();
+    ctx.roundRect(p.x + 4, p.y + 1, p.w - 8, 4, 3);
+    ctx.fill();
+
+    // Bolt dots
+    for (let sx = p.x + 14; sx < p.x + p.w - 8; sx += 28) {
+      ctx.fillStyle = 'rgba(255,195,120,0.3)';
+      ctx.beginPath(); ctx.arc(sx, p.y + 6, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+  });
+}
+
+function drawGroundShadow(p, color) {
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.15;
+  ctx.beginPath();
+  ctx.ellipse(p.x + p.w / 2, FLOOR - 1, p.w * 0.4, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawPlayer(p, img, label, labelColor) {
+  ctx.save();
+  const drawX = p.facingLeft ? p.x + p.w : p.x;
+  ctx.translate(drawX, p.y);
+  ctx.scale(p.facingLeft ? -1 : 1, 1);
+  ctx.drawImage(img, 0, 0, p.w, p.h);
+  ctx.restore();
+
+  // Name tag
+  ctx.font = '600 11.5px Lora, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  const tagX = p.x + p.w / 2;
+  const tagY = p.y - 6;
+  const tw = ctx.measureText(label).width + 14;
+  ctx.fillStyle = 'rgba(7,15,32,0.72)';
+  ctx.beginPath();
+  ctx.roundRect(tagX - tw/2, tagY - 16, tw, 17, 4);
+  ctx.fill();
+  ctx.fillStyle = labelColor;
+  ctx.fillText(label, tagX, tagY);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function loop() {
+  if (!gameRunning) return;
+
+  controlP2();
+  updateAI();
+  applyPhysics(p2);
+  applyPhysics(p1);
+
+  if (checkCollision()) { endGame(true); return; }
+
+  drawArena();
+  drawPlatforms();
+  drawGroundShadow(p2, '#7ab4df');
+
+  if (!aursiaHidden) {
+    drawGroundShadow(p1, '#df9a60');
+    drawPlayer(p1, aursiaImg, 'Aursia', '#df9a60');
+  } else {
+    // Show a shimmering "?" where Aursia vanished
+    const cx = W / 2, cy = H / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.4 * Math.sin(Date.now() / 120);
+    ctx.font = 'bold 28px Lora, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#df9a60';
+    ctx.fillText('?', cx, cy);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  drawPlayer(p2, ayazImg, 'Ayaz', '#7ab4df');
+
+  requestAnimationFrame(loop);
+}
+
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// ─── TOUCH CONTROLS ────────────────────────────────────────────────────────
+function setupTouchBtn(id, keyName) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  const press   = e => { e.preventDefault(); keys[keyName] = true;  btn.classList.add('pressed'); };
+  const release = e => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('touchstart',  press,   { passive: false });
+  btn.addEventListener('touchend',    release, { passive: false });
+  btn.addEventListener('touchcancel', release, { passive: false });
+  btn.addEventListener('mousedown',   press);
+  btn.addEventListener('mouseup',     release);
+  btn.addEventListener('mouseleave',  release);
+}
+
+setupTouchBtn('btn-left',   'ArrowLeft');
+setupTouchBtn('btn-right',  'ArrowRight');
+setupTouchBtn('touch-jump', 'ArrowUp');
+
+btnStart.addEventListener('click', initGame);
+
+drawArena();
+drawPlatforms();
+</script>
+</body>
+</html>
